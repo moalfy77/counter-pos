@@ -27,7 +27,7 @@ nav button[aria-current=page]{background:var(--ink);color:#fff}
 .cats{display:flex;gap:22px;overflow-x:auto;padding:4px 20px 10px;flex:none}
 .cats button{padding:8px 0;white-space:nowrap;color:var(--soft);font-weight:600;border-bottom:3px solid transparent}
 .cats button[aria-pressed=true]{color:var(--ink);border-color:var(--ink)}
-.grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));grid-auto-rows:112px;gap:8px;padding:4px 20px 20px;align-content:start}
+.grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));grid-auto-rows:minmax(112px,auto);gap:8px;padding:4px 20px 20px;align-content:start}
 .tile{text-align:left;padding:12px 14px;border-radius:4px;display:flex;flex-direction:column;justify-content:space-between;font-weight:600;line-height:1.2;background:var(--c);color:var(--t);overflow:hidden}
 .tile:active{transform:scale(.97)}
 .tile .num{font-size:24px}
