@@ -1,10 +1,43 @@
 'use strict';
-const KEY = 'counter.v1';
-const COLORS = ['#D9412B', '#F28C28', '#2E8B57', '#2A6FBB', '#7A4FA3', '#33475F'];
+const KEY = 'counter.v1', IMG = 'counter.v1.img';
 const METHODS = ['zelle', 'venmo', 'cashapp', 'other', 'cash'];
+// Order of the drinks in drinks.webp, five to a row.
+const ART = ['espresso', 'doppio', 'ristretto', 'lungo', 'americano', 'americano-iced', 'macchiato', 'con-panna', 'cortado', 'cortado-iced', 'flat-white', 'flat-white-iced', 'cappuccino', 'latte', 'latte-iced', 'latte-macchiato', 'mocha', 'mocha-iced', 'affogato', 'shakerato', 'espresso-tonic', 'cold-brew'];
+const ROWS = Math.ceil(ART.length / 5);
+// name, price in cents, category, picture, can also be iced, description
+const CLASSICS = [
+  ['Espresso', 350, 'Espresso', 'espresso', 0, 'Fudge, cherries, consistency'],
+  ['Doppio', 450, 'Espresso', 'doppio', 0, 'Double shot'],
+  ['Ristretto', 350, 'Espresso', 'ristretto', 0, 'Short pull, syrupy and sweet'],
+  ['Lungo', 400, 'Espresso', 'lungo', 0, 'Long pull, lighter body'],
+  ['Americano', 400, 'Espresso', 'americano', 1, 'Espresso, water'],
+  ['Macchiato', 400, 'Espresso', 'macchiato', 0, 'Espresso, a spot of foam'],
+  ['Con Panna', 450, 'Espresso', 'con-panna', 0, 'Espresso, whipped cream'],
+  ['Cortado', 500, 'With milk', 'cortado', 1, 'Equal espresso and milk'],
+  ['Flat White', 550, 'With milk', 'flat-white', 1, 'Double shot, thin microfoam'],
+  ['Cappuccino', 600, 'With milk', 'cappuccino', 0, 'Espresso, milk, deep foam, cocoa'],
+  ['Latte', 650, 'With milk', 'latte', 1, 'Espresso, silky milk'],
+  ['Latte Macchiato', 650, 'With milk', 'latte-macchiato', 0, 'Milk stained with espresso'],
+  ['Mocha', 600, 'With milk', 'mocha', 1, 'Espresso, chocolate, milk, cream'],
+  ['Affogato', 650, 'Chilled', 'affogato', 0, 'Espresso over vanilla ice cream'],
+  ['Shakerato', 550, 'Chilled', 'shakerato', 0, 'Espresso shaken hard over ice'],
+  ['Espresso Tonic', 600, 'Chilled', 'espresso-tonic', 0, 'Espresso, tonic, ice'],
+  ['Cold Brew', 550, 'Chilled', 'cold-brew', 0, 'Dark chocolate, cola, cherry'],
+];
+const OLD_SAMPLES = { Coffee: 350, 'Iced latte': 525, Lemonade: 400, Croissant: 425, 'Banana bread': 475, 'Turkey sandwich': 950, 'Tote bag': 1800 };
+const classicItems = () => CLASSICS.map(([name, price, cat, art, ice, desc]) => ({ id: uid(), name, price, cat, art, iced: ice ? art + '-iced' : '', desc, taxable: true }));
+
+// Inside the iPad app, data goes to a file through the native side. In a browser it stays in browser storage.
+const native = window.webkit?.messageHandlers?.mo2;
+const store = {
+  get: k => native ? window.MO2_DATA?.[k] ?? null : localStorage.getItem(k),
+  set: (k, v) => { if (native) { (window.MO2_DATA ||= {})[k] = v; native.postMessage({ op: 'save', key: k, value: v }); } else localStorage.setItem(k, v); },
+};
+window.nativeSaveFailed = () => toast('Not saved: the iPad could not write the file. Check free storage.');
+
 const blank = () => ({
-  shop: { name: '', tax: 0, tips: false },
-  items: [], orders: [], cart: [], nextNo: 1, tap: '',
+  v: 2, shop: { name: 'Cafe Mo2', tax: 0, tips: false },
+  items: [], orders: [], cart: [], who: '', nextNo: 1, tap: '',
   pay: {
     zelle: { on: false, name: '', contact: '', link: '', img: '', pct: 0, fix: 0 },
     venmo: { on: false, user: '', pct: 1.9, fix: 10 },
@@ -24,15 +57,16 @@ const httpsLink = s => { try { return new URL(s).protocol === 'https:' ? s : '';
 
 // Rebuilds saved or imported data field by field, so a bad backup can't break the app.
 function clean(x) {
-  const d = blank(), n = (v, f = 0) => Number.isFinite(+v) && +v >= 0 ? +v : f, s = v => v == null ? '' : String(v);
-  if (!x || typeof x !== 'object') return d;
-  Object.assign(d.shop, { name: s(x.shop?.name), tax: n(x.shop?.tax), tips: !!x.shop?.tips });
-  const line = i => ({ id: s(i.id) || uid(), name: s(i.name), price: Math.round(n(i.price)), taxable: i.taxable !== false });
+  const d = blank(), n = (v, f = 0) => Number.isFinite(+v) && +v >= 0 ? +v : f, s = v => v == null ? '' : String(v), pic = v => ART.includes(v) ? v : '';
+  if (!x || typeof x !== 'object') { d.items = classicItems(); return d; }
+  Object.assign(d.shop, { name: s(x.shop?.name) || d.shop.name, tax: n(x.shop?.tax), tips: !!x.shop?.tips });
+  const line = i => ({ id: s(i.id) || uid(), name: s(i.name), price: Math.round(n(i.price)), taxable: i.taxable !== false, art: pic(i.art) });
+  const sold = i => ({ ...line(i), item: s(i.item), qty: Math.max(1, Math.round(n(i.qty, 1))) });
   const arr = v => Array.isArray(v) ? v.filter(i => i && typeof i === 'object') : [];
-  d.items = arr(x.items).map(i => ({ ...line(i), cat: s(i.cat), color: COLORS.includes(i.color) ? i.color : COLORS[3] }));
-  d.cart = arr(x.cart).map(i => ({ ...line(i), qty: Math.max(1, Math.round(n(i.qty, 1))) }));
+  d.items = arr(x.items).map(i => ({ ...line(i), cat: s(i.cat), desc: s(i.desc), iced: pic(i.iced) }));
+  d.cart = arr(x.cart).map(sold); d.who = s(x.who);
   d.orders = arr(x.orders).map(o => ({
-    id: s(o.id) || uid(), no: n(o.no), at: n(o.at), lines: arr(o.lines).map(i => ({ ...line(i), qty: Math.max(1, Math.round(n(i.qty, 1))) })),
+    id: s(o.id) || uid(), no: n(o.no), at: n(o.at), who: s(o.who), lines: arr(o.lines).map(sold),
     sub: Math.round(n(o.sub)), tax: Math.round(n(o.tax)), tip: Math.round(n(o.tip)), total: Math.round(n(o.total)), fee: Math.round(n(o.fee)),
     method: METHODS.includes(o.method) ? o.method : 'other', label: s(o.label), refunded: !!o.refunded,
   }));
@@ -43,18 +77,41 @@ function clean(x) {
   }
   if (!/^data:image\//.test(d.pay.zelle.img)) d.pay.zelle.img = '';
   d.tap = METHODS.includes(x.tap) ? x.tap : '';
+  if (x.v !== 2) { // First run of the Cafe Mo2 version: swap the old samples for the classics, keep everything the shop added.
+    d.items = d.items.filter(i => OLD_SAMPLES[i.name] !== i.price);
+    const have = new Set(d.items.map(i => i.name.toLowerCase()));
+    d.items = [...classicItems().filter(i => !have.has(i.name.toLowerCase())), ...d.items];
+  }
   return d;
 }
-let db, loadFailed = false;
-try { db = clean(JSON.parse(localStorage.getItem(KEY) || 'null')); }
-catch { db = blank(); loadFailed = true; localStorage.setItem(KEY + '.damaged', localStorage.getItem(KEY) || ''); }
-let view = 'sell', cat = '', day = dayOf(Date.now()), pay = null, wake = null;
+const cleanPics = x => Object.fromEntries(Object.entries(x && typeof x === 'object' ? x : {}).filter(([, v]) => /^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(v)));
+let db, pics = {}, loadFailed = false;
+try { const raw = store.get(KEY); db = clean(JSON.parse(raw || 'null')); }
+catch { loadFailed = true; store.set(KEY + '.damaged', store.get(KEY) || ''); db = clean(null); }
+try { pics = cleanPics(JSON.parse(store.get(IMG) || '{}')); } catch { pics = {}; }
+let view = 'sell', cat = '', query = '', day = dayOf(Date.now()), pay = null, wake = null, printNext = false;
+const cold = new Set(); // items currently switched to iced
 
-function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(db)); return true; }
-  catch { toast('Not saved: storage is full. Download a backup in Setup.'); return false; }
-}
+const full = () => toast('Not saved: storage is full. Save a backup in Setup, then remove some photos.');
+function save() { try { store.set(KEY, JSON.stringify(db)); return true; } catch { full(); return false; } }
+function savePics() { try { store.set(IMG, JSON.stringify(pics)); return true; } catch { full(); return false; } }
 let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3200); }
+
+const ICON = {
+  cup: '<path d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10.5h1.5a2.5 2.5 0 0 1 0 5H17M8 3v2.5M12.5 3v2.5"/>',
+  bars: '<path d="M5 20v-7M12 20V4M19 20v-11"/>', gear: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  hot: '<path d="M8 20c-3-4 3-5 0-9s2-5 1-7M15 20c-3-4 3-5 0-9s2-5 1-7"/>', ice: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>',
+  prev: '<path d="m15 5-7 7 7 7"/>', next: '<path d="m9 5 7 7-7 7"/>',
+};
+const icon = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
+// Picture for an item or order line: the shop's own photo, a built-in drink, or the first letter.
+function art(key, id, name) {
+  if (id && pics[id]) return `<span class="art photo" style="background-image:url(${pics[id]})"></span>`;
+  const n = ART.indexOf(key);
+  if (n < 0) return `<span class="art none">${esc((name || '?').trim()[0]?.toUpperCase() || '?')}</span>`;
+  return `<span class="art" style="background-image:url(drinks.webp);background-size:500% ${ROWS * 100}%;background-position:${n % 5 * 25}% ${Math.floor(n / 5) * 100 / (ROWS - 1)}%"></span>`;
+}
 
 function totals() {
   let sub = 0, taxable = 0;
@@ -88,39 +145,58 @@ const ready = m => db.pay[m].on && (m === 'cash' || !!payLink(m, 100, 1) || (m =
 const feeFor = (m, t) => t ? Math.round(t * db.pay[m].pct / 100) + Math.round(db.pay[m].fix) : 0;
 
 function render() {
-  const old = $('.page,.grid')?.scrollTop || 0;
-  $('#app').innerHTML = `<header><h1>${esc(db.shop.name || 'Counter')}</h1><nav>${[['sell', 'Sell'], ['sales', 'Sales'], ['setup', 'Setup']]
-    .map(([k, n]) => `<button data-a="view" data-v="${k}" ${view === k ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</nav></header>${{ sell, sales, setup }[view]()}`;
-  const s = $('.page,.grid'); if (s) s.scrollTop = old;
+  const keep = ['.grid', '.feed', '.page', '.cats'].map(q => [q, $(q)?.scrollTop || 0, $(q)?.scrollLeft || 0]);
+  const h = new Date().getHours(), hello = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  const head = { sell: ['Menu', `${hello}. What are we pouring?`], sales: ['Sales', 'What the day brought in.'], setup: ['Setup', 'Payments, drinks and backups.'] }[view];
+  $('#app').innerHTML = `<header><span class="logo"></span><div><h1>${esc(db.shop.name || 'Cafe Mo2')}<i>${head[0]}</i></h1><p>${head[1]}</p></div></header>
+  ${{ sell, sales, setup }[view]()}
+  <div class="rail"><span class="clock num">${clock()}</span><nav aria-label="Sections">${[['sell', 'Menu', 'cup'], ['sales', 'Sales', 'bars'], ['setup', 'Setup', 'gear']].map(([k, n, i]) => `<button data-a="view" data-v="${k}" aria-label="${n}" ${view === k ? 'aria-current="page"' : ''}>${icon(i)}</button>`).join('')}</nav></div>`;
+  for (const [q, t, l] of keep) { const e = $(q); if (e) { e.scrollTop = t; e.scrollLeft = l; } }
+  printNext = false; filter();
 }
+const clock = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, '');
+setInterval(() => { const c = $('.clock'); if (c) c.textContent = clock(); }, 10000);
 
+function card(i) {
+  const ice = i.iced && cold.has(i.id), n = db.cart.filter(l => l.item === i.id).reduce((a, l) => a + l.qty, 0);
+  return `<article class="card ${ice || (!i.iced && i.cat === 'Chilled') ? 'iced' : ''}" data-name="${esc(i.name.toLowerCase() + ' ' + i.desc.toLowerCase())}"><button class="stage" data-a="add" data-v="${esc(i.id)}" aria-label="Add ${esc(i.name)}">${art(ice ? i.iced : i.art, i.id, i.name)}${n ? `<span class="count num">${n}</span>` : ''}</button>
+  ${i.iced ? `<button class="temp ${ice ? 'cold' : ''}" data-a="temp" data-v="${esc(i.id)}" aria-label="${esc(i.name)} is ${ice ? 'iced. Switch to hot' : 'hot. Switch to iced'}">${icon(ice ? 'ice' : 'hot')}</button>` : ''}
+  <h3>${esc(i.name)}</h3><p>${esc(i.desc)}</p><div class="buy"><span class="num">${money(i.price)}</span><button data-a="add" data-v="${esc(i.id)}" aria-label="Add ${esc(i.name)}">${icon('plus')}</button></div></article>`;
+}
 function sell() {
   const cats = [...new Set(db.items.map(i => i.cat).filter(Boolean))];
   if (cat && !cats.includes(cat)) cat = '';
-  const t = totals(), items = db.items.filter(i => !cat || i.cat === cat), dark = c => c === '#F28C28' ? '#10264A' : '#fff';
-  return `<main class="sell"><section class="shelf" aria-label="Items">
-  ${cats.length ? `<div class="cats">${['', ...cats].map(c => `<button data-a="cat" data-v="${esc(c)}" aria-pressed="${c === cat}">${esc(c || 'All items')}</button>`).join('')}</div>` : ''}
-  <div class="grid">${db.items.length ? '' : `<div class="empty"><h2>Add what you sell</h2><p>Each item becomes a button here. You can also charge a custom amount without adding anything.</p><div class="row"><button class="btn fill" data-a="item">Add an item</button><button class="btn" data-a="sample">Try sample items</button></div></div>`}
-  ${items.map(i => `<button class="tile" style="--c:${i.color};--t:${dark(i.color)}" data-a="add" data-v="${esc(i.id)}"><span>${esc(i.name)}</span><span class="num">${money(i.price)}</span></button>`).join('')}
-  <button class="tile custom" data-a="custom"><span>Custom amount</span></button></div></section>
-  <aside class="ticket" aria-label="Current order"><div class="ticket-head"><span>Order ${db.nextNo}</span>${db.cart.length ? '<button data-a="clear">Clear order</button>' : ''}</div>
-  <div class="lines">${db.cart.map(l => `<div class="line"><span class="name">${esc(l.name)}</span><span class="qty"><button data-a="less" data-v="${esc(l.id)}" aria-label="One fewer ${esc(l.name)}">−</button><span class="num">${l.qty}</span><button data-a="more" data-v="${esc(l.id)}" aria-label="One more ${esc(l.name)}">+</button></span><span class="amt num">${money(l.price * l.qty)}</span></div>`).join('') || '<p class="hint">Tap items to start the order.</p>'}</div>
-  ${db.shop.tax && db.cart.length ? `<div class="sums"><div><span>Subtotal</span><span class="num">${money(t.sub)}</span></div><div><span>Tax ${db.shop.tax}%</span><span class="num">${money(t.tax)}</span></div></div>` : ''}
-  <button class="charge" data-a="charge" ${t.total > 0 ? '' : 'disabled'}><span>Charge</span><span class="num">${money(t.total)}</span></button></aside></main>`;
+  const t = totals(), items = db.items.filter(i => !cat || i.cat === cat), count = db.cart.reduce((a, l) => a + l.qty, 0);
+  return `<main class="sell"><section class="menu" aria-label="Menu"><div class="bar"><label class="find">${icon('find')}<input id="find" type="search" placeholder="Find" aria-label="Find a drink" value="${esc(query)}"></label>
+  <div class="cats">${['', ...cats].map(c => `<button data-a="cat" data-v="${esc(c)}" aria-pressed="${c === cat}">${esc(c || 'All drinks')}</button>`).join('')}</div></div>
+  <div class="grid"><h2>${esc(cat || 'All drinks')}</h2>${items.map(card).join('')}
+  <article class="card own"><button class="stage" data-a="custom" aria-label="Add a custom amount">${icon('plus')}</button><h3>Custom amount</h3><p>Anything not on the menu</p></article></div></section>
+  <aside class="till" aria-label="Current order"><div class="slot"></div><div class="feed"><div class="paper ${printNext ? 'print' : ''}"><span class="logo"></span><div class="who"><b>${esc(db.shop.name)}</b>${new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</div>
+  ${db.cart.map(l => `<div class="line"><span class="name">${esc(l.name)}</span><span class="num">${money(l.price * l.qty)}</span><div class="qty"><button data-a="less" data-v="${esc(l.id)}" aria-label="One fewer ${esc(l.name)}">${icon('minus')}</button><span class="num">${l.qty}</span><button data-a="more" data-v="${esc(l.id)}" aria-label="One more ${esc(l.name)}">${icon('plus')}</button></div></div>`).join('') || '<p class="hint"><i>Ready when you are</i>Tap a drink to print the first line.</p>'}
+  ${db.shop.tax && db.cart.length ? `<div class="sums num"><div><span>Subtotal</span><span>${money(t.sub)}</span></div><div><span>Tax ${db.shop.tax}%</span><span>${money(t.tax)}</span></div></div>` : ''}</div></div>
+  <div class="due-card"><div class="due-top"><b>Order ${db.nextNo}</b>${db.cart.length ? '<button data-a="clear">Clear</button>' : ''}</div>
+  ${db.cart.length ? `<div class="thumbs">${db.cart.slice(-4).map(l => art(l.art, l.item, l.name)).join('')}<b>${count} ${count === 1 ? 'item' : 'items'}</b></div><input id="who" maxlength="40" placeholder="Name for the cup" aria-label="Name for the cup" value="${esc(db.who)}">` : ''}
+  <button class="charge" data-a="charge" ${t.total > 0 ? '' : 'disabled'}><span>Charge</span><span class="num">${money(t.total)}</span></button></div></aside></main>`;
 }
+function filter() { const q = query.trim().toLowerCase(); document.querySelectorAll('.card[data-name]').forEach(c => { c.hidden = !!q && !c.dataset.name.includes(q); }); }
 
+const shift = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return dayOf(x); };
 function sales() {
-  const list = db.orders.filter(o => dayOf(o.at) === day).reverse(), good = list.filter(o => !o.refunded), by = {};
-  for (const o of good) { const b = by[o.label] ||= { n: 0, total: 0, fee: 0 }; b.n++; b.total += o.total; b.fee += o.fee; }
-  const sum = k => good.reduce((a, o) => a + o[k], 0);
-  return `<main class="page"><div class="wrap"><div class="day"><button class="btn" data-a="day" data-v="-1" aria-label="Previous day">‹</button><input type="date" id="day" aria-label="Day" value="${day}"><button class="btn" data-a="day" data-v="1" aria-label="Next day">›</button></div>
-  ${list.length ? `<h2>Totals</h2><table><tr><th>Paid with</th><th class="r">Orders</th><th class="r">Taken</th><th class="r">Est. fees</th><th class="r">You keep</th></tr>
-  ${Object.entries(by).map(([k, b]) => `<tr><td>${esc(k)}</td><td class="r">${b.n}</td><td class="r">${money(b.total)}</td><td class="r">${money(b.fee)}</td><td class="r">${money(b.total - b.fee)}</td></tr>`).join('')}
-  <tr class="total"><td>All</td><td class="r">${good.length}</td><td class="r">${money(sum('total'))}</td><td class="r">${money(sum('fee'))}</td><td class="r">${money(sum('total') - sum('fee'))}</td></tr></table>
+  const list = db.orders.filter(o => dayOf(o.at) === day).reverse(), good = list.filter(o => !o.refunded), by = {}, top = {};
+  for (const o of good) { const b = by[o.label] ||= { n: 0, total: 0, fee: 0 }; b.n++; b.total += o.total; b.fee += o.fee; for (const l of o.lines) { const k = l.item || l.name, p = top[k] ||= { ...l, n: 0 }; p.n += l.qty; p.name = db.items.find(i => i.id === l.item)?.name || l.name; } }
+  const sum = k => good.reduce((a, o) => a + o[k], 0), fav = Object.values(top).sort((a, b) => b.n - a.n).slice(0, 5);
+  const week = Array.from({ length: 7 }, (_, i) => { const d = shift(day, i - 6); return { d, t: db.orders.filter(o => !o.refunded && dayOf(o.at) === d).reduce((a, o) => a + o.total, 0) }; });
+  const peak = Math.max(...week.map(w => w.t)), base = 10 ** Math.floor(Math.log10(Math.max(peak / 200, 1))), step = [1, 2, 5, 10].map(k => k * base * 100).find(k => k * 2 >= peak) || base * 1000, max = step * 2;
+  const name = new Date(day + 'T12:00').toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+  return `<main class="page"><div class="wrap"><div class="day"><button class="btn" data-a="day" data-v="-1" aria-label="Previous day">${icon('prev')}</button><input type="date" id="day" aria-label="Day" value="${day}"><button class="btn" data-a="day" data-v="1" aria-label="Next day">${icon('next')}</button></div>
+  <div class="tiles num"><div><span>${name}</span><b>${money(sum('total'))}</b></div><div><span>Orders</span><b>${good.length}</b></div><div><span>Average order</span><b>${money(good.length ? Math.round(sum('total') / good.length) : 0)}</b></div><div><span>You keep</span><b>${money(sum('total') - sum('fee'))}</b></div></div>
+  <div class="two"><section><h2>Seven days</h2><div class="chart num"><div class="ticks">${[0, 1, 2].map(k => `<span style="bottom:${k * 50}%">$${(k * step / 100).toLocaleString('en-US')}</span>`).join('')}</div><div class="plot"><hr style="bottom:50%"><hr style="bottom:100%">${week.map(w => `<button data-a="goto" data-v="${w.d}" aria-pressed="${w.d === day}" aria-label="${w.d}: ${money(w.t)}"><i style="height:${w.t / max * 100}%"></i>${w.t && (w.d === day || w.t === peak) ? `<b style="bottom:${w.t / max * 100}%">${money(w.t)}</b>` : ''}</button>`).join('')}</div><div class="days">${week.map(w => `<span>${new Date(w.d + 'T12:00').toLocaleDateString([], { weekday: 'short' })}</span>`).join('')}</div></div></section>
+  <section><h2>Most poured</h2>${fav.map(p => `<div class="top">${art(p.art, p.item, p.name)}<b>${esc(p.name)}</b><span class="num">${p.n}</span></div>`).join('') || '<p class="note">The day’s favorites show up after the first sale.</p>'}</section></div>
+  ${list.length ? `<h2>How they paid</h2><table><tr><th>Paid with</th><th class="r">Orders</th><th class="r">Taken</th><th class="r">Est. fees</th><th class="r">You keep</th></tr>
+  ${Object.entries(by).map(([k, b]) => `<tr><td>${esc(k)}</td><td class="r">${b.n}</td><td class="r">${money(b.total)}</td><td class="r">${money(b.fee)}</td><td class="r">${money(b.total - b.fee)}</td></tr>`).join('')}</table>
   <p class="note" style="margin-top:12px">Includes ${money(sum('tax'))} tax and ${money(sum('tip'))} tips. Refunded orders are left out.</p>
-  <h2>Orders</h2><table>${list.map(o => `<tr class="${o.refunded ? 'void' : ''}"><td class="num">${o.no}</td><td>${new Date(o.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</td><td>${esc(o.lines.map(l => `${l.qty} ${l.name}`).join(', '))}</td><td>${esc(o.refunded ? 'Refunded' : o.label)}</td><td class="r tot">${money(o.total)}</td><td class="r"><button class="btn" data-a="refund" data-v="${esc(o.id)}">${o.refunded ? 'Undo' : 'Refund'}</button></td></tr>`).join('')}</table>`
-    : '<h2>No orders on this day</h2><p class="note">Orders appear here as soon as you mark them paid.</p>'}
-  <h2>Export</h2><p class="note">Every order from every day, ready for a spreadsheet or your accountant.</p><button class="btn" data-a="csv" ${db.orders.length ? '' : 'disabled'}>Export all orders</button></div></main>`;
+  <h2>Orders</h2><table>${list.map(o => `<tr class="${o.refunded ? 'void' : ''}"><td class="num">${o.no}</td><td class="num">${new Date(o.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</td><td>${o.who ? `<b>${esc(o.who)}</b><br>` : ''}${esc(o.lines.map(l => `${l.qty} ${l.name}`).join(', '))}</td><td>${esc(o.refunded ? 'Refunded' : o.label)}</td><td class="r tot">${money(o.total)}</td><td class="r"><button class="btn" data-a="refund" data-v="${esc(o.id)}">${o.refunded ? 'Undo' : 'Refund'}</button></td></tr>`).join('')}</table>` : ''}
+  <h2>Export</h2><p class="note">Every order from every day, ready for a spreadsheet or your accountant.</p><button class="btn fill" data-a="csv" ${db.orders.length ? '' : 'disabled'}>Export all orders</button></div></main>`;
 }
 
 const field = (path, name, val, extra = '', help = '') => `<label><span>${name}</span><input data-f="${path}" value="${esc(val)}" ${extra}>${help ? `<small>${help}</small>` : ''}</label>`;
@@ -140,8 +216,8 @@ function setup() {
   <h2>Tap sticker</h2><p class="note">Stick a blank NFC tag (NTAG213 or NTAG215) next to the iPad. Customers tap it with their phone and your payment page opens. The sticker always opens the same page, so the customer types the amount shown on the iPad.</p>
   <label style="max-width:320px"><span>Sticker opens</span><select data-f="tap"><option value="">No sticker</option>${taps.map(k => `<option value="${k}" ${db.tap === k ? 'selected' : ''}>${esc(label(k))}</option>`).join('')}</select></label>
   ${tl ? `<div class="linkbox">${esc(tl)}</div><p class="note">Write this link to the sticker from an iPhone with any free NFC writing app, as a URL record. Then lock the tag so nobody can swap your link.</p><button class="btn" data-a="copy">Copy link</button>` : ''}
-  <h2>Items</h2>${db.items.length ? `<table>${db.items.map(i => `<tr><td><span class="swatch" style="background:${i.color}"></span>${esc(i.name)}</td><td>${esc(i.cat)}</td><td class="r">${money(i.price)}</td><td class="r"><button class="btn" data-a="item" data-v="${esc(i.id)}">Edit</button></td></tr>`).join('')}</table>` : ''}<div class="row" style="margin-top:12px"><button class="btn fill" data-a="item">Add an item</button></div>
-  <h2>Backup</h2><p class="note">Everything is stored only on this iPad. Save a backup somewhere else regularly: deleting the app deletes your sales.</p><div class="row"><button class="btn" data-a="backup">Save backup</button><button class="btn" data-a="restore">Restore backup</button><input type="file" id="rest" accept=".json,application/json" hidden></div></div></main>`;
+  <h2>Items</h2>${db.items.length ? `<table>${db.items.map(i => `<tr><td>${art(i.art, i.id, i.name)}</td><td>${esc(i.name)}</td><td>${esc(i.cat)}</td><td class="r">${money(i.price)}</td><td class="r"><button class="btn" data-a="item" data-v="${esc(i.id)}">Edit</button></td></tr>`).join('')}</table>` : ''}<div class="row" style="margin-top:12px"><button class="btn fill" data-a="item">Add an item</button><button class="btn" data-a="classics">Add missing classics</button></div>
+  <h2>Backup</h2><p class="note">Everything is stored only on this iPad. Save a backup somewhere else regularly: deleting the app deletes your sales. The backup includes your photos.</p><div class="row"><button class="btn" data-a="backup">Save backup</button><button class="btn" data-a="restore">Restore backup</button><input type="file" id="rest" accept=".json,application/json" hidden></div></div></main>`;
 }
 
 // Customer screen
@@ -155,10 +231,10 @@ function openPay() {
 }
 function closePay() { pay = null; wake?.release(); wake = null; $('#pay').className = ''; $('#pay').innerHTML = ''; render(); }
 function renderPay() {
-  const el = $('#pay'); el.className = 'on' + (pay.step === 'done' ? ' done' : '');
-  const top = `<div class="pay-top"><button class="big" data-a="cancel">Back to order</button><strong class="hide">${esc(db.shop.name)}</strong>${pay.step === 'pay' ? '<button class="big fill" data-a="paid">Mark as paid</button>' : '<span></span>'}</div>`;
+  const el = $('#pay'), was = el.classList.contains('in'); el.className = (was ? 'on in' : 'on') + (pay.step === 'done' ? ' done' : '');
+  const top = `<div class="pay-top"><button class="big" data-a="cancel">Back to order</button><span class="logo" role="img" aria-label="${esc(db.shop.name)}"></span>${pay.step === 'pay' ? '<button class="big fill" data-a="paid">Mark as paid</button>' : '<span></span>'}</div>`;
   if (pay.step === 'done') {
-    el.innerHTML = `<div class="pay-main one"><div class="due">${pay.change > 0 ? money(pay.change) : 'Paid'}</div><p class="say">${pay.change > 0 ? 'change due' : 'Thank you'}</p><button class="big" data-a="cancel">Start next order</button></div>`; return;
+    el.innerHTML = `<div class="pay-main one"><span class="logo" style="width:200px"></span><div class="due">${pay.change > 0 ? money(pay.change) : '<em>Thank you</em>'}</div><p class="say">${pay.change > 0 ? 'change due' : pay.who ? `Order ${pay.no} for ${esc(pay.who)}` : `Order ${pay.no} is paid`}</p><button class="big" data-a="cancel">Start next order</button></div>`; return;
   }
   if (pay.step === 'tip') {
     el.innerHTML = top + `<div class="pay-main one"><p class="say">Add a tip?</p><div class="due">${money(pay.base)}</div><div class="opts">${[0, 10, 15, 20].map(x => { const c = Math.round(pay.sub * x / 100); return `<button class="big" data-a="tip" data-v="${c}">${x ? x + '%' : 'No tip'}${x ? `<small>${money(c)}</small>` : ''}</button>`; }).join('')}</div></div>`; return;
@@ -187,11 +263,11 @@ function renderPay() {
 function markPaid() {
   if (!pay || pay.step !== 'pay') return;
   if (pay.method === 'cash' && pay.given !== null && pay.given < pay.total) return toast('Cash received is less than the total.');
-  const order = { id: uid(), no: pay.no, at: Date.now(), lines: db.cart, sub: pay.sub, tax: pay.tax, tip: pay.tip, total: pay.total, fee: feeFor(pay.method, pay.total), method: pay.method, label: label(pay.method), refunded: false };
-  const cart = db.cart;
-  db.orders.push(order); db.cart = []; db.nextNo++;
-  if (!save()) { db.orders.pop(); db.cart = cart; db.nextNo--; return; }
-  pay.change = pay.method === 'cash' && pay.given !== null ? pay.given - pay.total : 0; pay.step = 'done'; day = dayOf(Date.now()); renderPay();
+  const order = { id: uid(), no: pay.no, at: Date.now(), who: db.who, lines: db.cart, sub: pay.sub, tax: pay.tax, tip: pay.tip, total: pay.total, fee: feeFor(pay.method, pay.total), method: pay.method, label: label(pay.method), refunded: false };
+  const cart = db.cart, who = db.who;
+  db.orders.push(order); db.cart = []; db.who = ''; cold.clear(); db.nextNo++;
+  if (!save()) { db.orders.pop(); db.cart = cart; db.who = who; db.nextNo--; return; }
+  pay.change = pay.method === 'cash' && pay.given !== null ? pay.given - pay.total : 0; pay.who = who; pay.step = 'done'; day = dayOf(Date.now()); renderPay();
 }
 
 // Dialogs
@@ -201,76 +277,110 @@ function ask(html, onSubmit) {
   d.showModal();
 }
 const buttons = (ok, extra = '', cls = 'fill') => `<div class="row"><button class="btn ${cls}">${ok}</button><button type="button" class="btn" data-a="close">Cancel</button>${extra}</div>`;
-const confirmBox = (title, text, ok, fn) => ask(`<h2 style="margin:0">${title}</h2><p>${text}</p>${buttons(ok, '', 'danger')}`, () => { fn(); });
+const confirmBox = (title, text, ok, fn) => ask(`<h2>${title}</h2><p>${text}</p>${buttons(ok, '', 'danger')}`, () => { fn(); });
+
 function itemDialog(id) {
-  const i = db.items.find(x => x.id === id) || { name: '', price: null, cat: cat, color: COLORS[db.items.length % COLORS.length], taxable: true };
-  ask(`<h2 style="margin:0">${id ? 'Edit item' : 'Add an item'}</h2><label><span>Name</span><input name="name" required maxlength="60" value="${esc(i.name)}"></label>
-  <label><span>Price</span><input name="price" required inputmode="decimal" placeholder="0.00" value="${i.price === null ? '' : plain(i.price)}"></label>
-  <label><span>Category (optional)</span><input name="cat" maxlength="30" value="${esc(i.cat)}"></label>
-  <fieldset class="colors" aria-label="Button color">${COLORS.map((c, n) => `<input type="radio" name="color" value="${c}" style="--c:${c}" aria-label="Color ${n + 1}" ${c === i.color ? 'checked' : ''}>`).join('')}</fieldset>
+  const i = db.items.find(x => x.id === id) || { name: '', price: null, cat, desc: '', art: '', iced: '', taxable: true }, mine = id && pics[id];
+  let photo = mine || '';
+  ask(`<h2>${id ? 'Edit item' : 'Add an item'}</h2><label><span>Name</span><input name="name" required maxlength="60" value="${esc(i.name)}"></label>
+  <div class="fields"><label><span>Price</span><input name="price" required inputmode="decimal" placeholder="0.00" value="${i.price === null ? '' : plain(i.price)}"></label><label><span>Category</span><input name="cat" maxlength="30" list="catlist" value="${esc(i.cat)}"></label></div><datalist id="catlist">${[...new Set(db.items.map(x => x.cat).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+  <label><span>Description (optional)</span><input name="desc" maxlength="80" value="${esc(i.desc)}"></label>
+  <div><b style="font-weight:600">Picture</b><fieldset class="pics"><label id="mine" ${photo ? '' : 'hidden'}><input type="radio" name="art" value="*" ${photo ? 'checked' : ''} aria-label="Your photo"><span class="art photo" ${photo ? `style="background-image:url(${photo})"` : ''}></span></label>${['', ...ART].map(a => `<label><input type="radio" name="art" value="${a}" aria-label="${a || 'No picture'}" ${!photo && a === i.art ? 'checked' : ''}>${art(a, '', i.name || 'A')}</label>`).join('')}</fieldset></div>
+  <label><span>Or use your own photo</span><input type="file" accept="image/*" id="shot"></label>
   <label class="check"><input type="checkbox" name="taxable" ${i.taxable ? 'checked' : ''}><span style="margin:0">Charge sales tax</span></label>
+  <label class="check" id="icebox"><input type="checkbox" name="iced" ${i.iced ? 'checked' : ''}><span style="margin:0">Offer it hot or iced</span></label>
   ${buttons(id ? 'Save item' : 'Add item', id ? `<button type="button" class="btn danger" data-a="delitem" data-v="${esc(id)}">Delete</button>` : '')}`, f => {
-    const price = cents(f.get('price')), name = f.get('name').trim();
+    const price = cents(f.get('price')), name = f.get('name').trim(), a = f.get('art') || '';
     if (!name) return 'Give the item a name.';
     if (Number.isNaN(price)) return 'Enter a price like 4.50.';
-    const n = { id: id || uid(), name, price, cat: f.get('cat').trim(), color: f.get('color'), taxable: !!f.get('taxable') };
+    const own = a === '*', base = own ? i.art : a, key = id || uid();
+    const ice = f.get('iced') ? (ART.includes(base + '-iced') ? base + '-iced' : i.iced || base || 'latte-iced') : '';
+    const n = { id: key, name, price, cat: f.get('cat').trim(), desc: f.get('desc').trim(), art: base, iced: ice, taxable: !!f.get('taxable') };
+    const before = pics[key]; if (own) pics[key] = photo; else delete pics[key];
+    if (before !== pics[key] && !savePics()) { if (before) pics[key] = before; else delete pics[key]; return 'That photo does not fit in storage. Pick a drink picture instead.'; }
     if (id) db.items[db.items.findIndex(x => x.id === id)] = n; else db.items.push(n);
     save(); render();
   });
+  $('#shot').onchange = async e => { try { photo = await shrink(e.target.files[0], 420); const m = $('#mine'); m.hidden = false; m.querySelector('.art').style.backgroundImage = `url(${photo})`; m.querySelector('input').checked = true; m.parentElement.scrollLeft = 0; } catch { toast('That picture could not be opened. Try a screenshot.'); } };
 }
+// Scales a chosen picture down so many photos fit on the iPad.
+const shrink = (file, size) => new Promise((ok, no) => {
+  const img = new Image(), url = URL.createObjectURL(file);
+  img.onload = () => { const s = Math.min(1, size / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', .85)); };
+  img.onerror = no; img.src = url;
+});
 async function give(name, type, text) {
+  if (native) return native.postMessage({ op: 'share', name, value: text });
   const file = new File([text], name, { type });
   if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000);
 }
 function csv() {
   const q = v => { v = String(v); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; };
-  const rows = [['Order', 'Date', 'Time', 'Items', 'Subtotal', 'Tax', 'Tip', 'Total', 'Paid with', 'Estimated fee', 'Refunded']];
-  for (const o of db.orders) rows.push([o.no, dayOf(o.at), new Date(o.at).toLocaleTimeString('en-US'), o.lines.map(l => `${l.qty} x ${l.name}`).join('; '), plain(o.sub), plain(o.tax), plain(o.tip), plain(o.total), o.label, plain(o.fee), o.refunded ? 'Yes' : 'No']);
+  const rows = [['Order', 'Date', 'Time', 'Name', 'Items', 'Subtotal', 'Tax', 'Tip', 'Total', 'Paid with', 'Estimated fee', 'Refunded']];
+  for (const o of db.orders) rows.push([o.no, dayOf(o.at), new Date(o.at).toLocaleTimeString('en-US'), o.who, o.lines.map(l => `${l.qty} x ${l.name}`).join('; '), plain(o.sub), plain(o.tax), plain(o.tip), plain(o.total), o.label, plain(o.fee), o.refunded ? 'Yes' : 'No']);
   return rows.map(r => r.map(q).join(',')).join('\r\n');
 }
 
+// The cup hops from its card to the order.
+function fly(from) {
+  const a = from?.querySelector('.art'), to = $('.due-card'); if (!a || !to || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const r = a.getBoundingClientRect(), e = to.getBoundingClientRect(), c = a.cloneNode(true); c.classList.add('fly');
+  Object.assign(c.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', margin: 0 }); document.body.append(c);
+  const x = e.left + 50 - r.left - r.width / 2, y = e.top + 90 - r.top - r.height / 2;
+  c.animate([{ transform: 'none' }, { transform: `translate(${x * .5}px,${y * .5 - 90}px) scale(.7)`, offset: .5 }, { transform: `translate(${x}px,${y}px) scale(.25)`, opacity: .6 }], { duration: 420, easing: 'cubic-bezier(.4,0,.5,1)' });
+  setTimeout(() => c.remove(), 420);
+}
+function sweep() { document.querySelectorAll('.fly').forEach(f => f.remove()); const s = document.createElement('div'); s.className = 'sweep'; s.innerHTML = '<i></i><i></i><i></i>'; document.body.append(s); setTimeout(() => s.remove(), 620); const p = $('#pay'); p.classList.remove('in'); void p.offsetWidth; p.classList.add('in'); }
+
 const act = {
-  view: v => { view = v; render(); }, cat: v => { cat = v; render(); },
-  add: v => { const i = db.items.find(x => x.id === v), l = db.cart.find(x => x.id === v && x.price === i.price); if (l) l.qty++; else db.cart.push({ id: db.cart.some(x => x.id === v) ? uid() : v, name: i.name, price: i.price, taxable: i.taxable, qty: 1 }); save(); render(); const b = $('.lines'); if (!l) b.scrollTop = b.scrollHeight; },
+  view: v => { document.querySelectorAll('.fly').forEach(f => f.remove()); view = v; query = ''; render(); }, cat: v => { cat = v; render(); $('.grid').scrollTop = 0; $('.cats [aria-pressed=true]').scrollIntoView({ inline: 'nearest', block: 'nearest' }); },
+  temp: v => { if (!cold.delete(v)) cold.add(v); render(); },
+  add: (v, b) => {
+    const i = db.items.find(x => x.id === v), ice = i.iced && cold.has(v), name = ice ? i.name + ', iced' : i.name;
+    const l = db.cart.find(x => x.item === v && x.name === name && x.price === i.price);
+    fly(b.closest('.card')); if (l) l.qty++; else { db.cart.push({ id: uid(), item: v, name, price: i.price, taxable: i.taxable, art: ice ? i.iced : i.art, qty: 1 }); printNext = true; }
+    save(); render(); if (!l) $('.feed').scrollTop = 1e6;
+  },
   more: v => { db.cart.find(x => x.id === v).qty++; save(); render(); },
   less: v => { const l = db.cart.find(x => x.id === v); if (--l.qty < 1) db.cart = db.cart.filter(x => x !== l); save(); render(); },
-  clear: () => confirmBox('Clear this order?', 'All items will be removed from the order.', 'Clear order', () => { db.cart = []; save(); render(); }),
-  custom: () => ask(`<h2 style="margin:0">Custom amount</h2><label><span>Amount</span><input name="price" required inputmode="decimal" placeholder="0.00" autofocus></label><label><span>What is it for? (optional)</span><input name="name" maxlength="60"></label><label class="check"><input type="checkbox" name="taxable" checked><span style="margin:0">Charge sales tax</span></label>${buttons('Add to order')}`, f => {
+  clear: () => confirmBox('Clear this order?', 'All items will be removed from the order.', 'Clear order', () => { db.cart = []; db.who = ''; save(); render(); }),
+  custom: () => ask(`<h2>Custom amount</h2><label><span>Amount</span><input name="price" required inputmode="decimal" placeholder="0.00" autofocus></label><label><span>What is it for? (optional)</span><input name="name" maxlength="60"></label><label class="check"><input type="checkbox" name="taxable" checked><span style="margin:0">Charge sales tax</span></label>${buttons('Add to order')}`, f => {
     const price = cents(f.get('price')); if (!(price > 0)) return 'Enter an amount like 4.50.';
-    db.cart.push({ id: uid(), name: f.get('name').trim() || 'Custom amount', price, taxable: !!f.get('taxable'), qty: 1 }); save(); render();
+    db.cart.push({ id: uid(), item: '', name: f.get('name').trim() || 'Custom amount', price, taxable: !!f.get('taxable'), art: '', qty: 1 }); printNext = true; save(); render();
   }),
   item: v => itemDialog(v), close: () => $('#dlg').close(),
-  delitem: v => { $('#dlg').close(); confirmBox('Delete this item?', 'Past orders keep it.', 'Delete item', () => { db.items = db.items.filter(i => i.id !== v); save(); render(); }); },
-  sample: () => { db.items = [['Coffee', 350, 'Drinks', 5], ['Iced latte', 525, 'Drinks', 3], ['Lemonade', 400, 'Drinks', 1], ['Croissant', 425, 'Food', 0], ['Banana bread', 475, 'Food', 0], ['Turkey sandwich', 950, 'Food', 2], ['Tote bag', 1800, 'Goods', 4]].map(([name, price, c, n]) => ({ id: uid(), name, price, cat: c, color: COLORS[n], taxable: true })); save(); render(); },
-  charge: openPay, cancel: closePay, paid: markPaid,
+  delitem: v => { $('#dlg').close(); confirmBox('Delete this item?', 'Past orders keep it.', 'Delete item', () => { db.items = db.items.filter(i => i.id !== v); delete pics[v]; savePics(); save(); render(); }); },
+  classics: () => { const have = new Set(db.items.map(i => i.name.toLowerCase())), add = classicItems().filter(i => !have.has(i.name.toLowerCase())); db.items.push(...add); save(); render(); toast(add.length ? `${add.length} drinks added` : 'All the classics are already there'); },
+  charge: () => { openPay(); if (pay) sweep(); }, cancel: closePay, paid: () => { markPaid(); if (pay?.step === 'done') sweep(); },
   tip: v => { pay.tip = +v; pay.total = pay.base + pay.tip; pay.step = 'pay'; renderPay(); },
   method: v => { pay.method = v; renderPay(); }, given: v => { pay.given = +v; renderPay(); },
-  day: v => { const d = new Date(day + 'T12:00'); d.setDate(d.getDate() + +v); day = dayOf(d); render(); },
+  day: v => { day = shift(day, +v); render(); }, goto: v => { day = v; render(); },
   refund: v => { const o = db.orders.find(x => x.id === v); if (o.refunded) { o.refunded = false; save(); return render(); } confirmBox(`Refund order ${o.no}?`, `This only updates your records. Send the ${money(o.total)} back yourself, by ${esc(o.label)}.`, 'Mark refunded', () => { o.refunded = true; save(); render(); }); },
   noimg: () => { db.pay.zelle.img = ''; save(); render(); },
   copy: async () => { try { await navigator.clipboard.writeText(tapLink(db.tap)); toast('Link copied'); } catch { toast('Press and hold the link to copy it.'); } },
   csv: () => give(`orders-${dayOf(Date.now())}.csv`, 'text/csv', csv()),
-  backup: () => give(`counter-backup-${dayOf(Date.now())}.json`, 'application/json', JSON.stringify(db)),
+  backup: () => give(`cafe-mo2-backup-${dayOf(Date.now())}.json`, 'application/json', JSON.stringify({ ...db, pics })),
   restore: () => $('#rest').click(),
 };
-document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) act[b.dataset.a](b.dataset.v); });
+
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) act[b.dataset.a](b.dataset.v, b); });
 
 document.addEventListener('change', async e => {
   const el = e.target;
   if (el.id === 'day') { if (el.value) { day = el.value; render(); } return; }
   if (el.id === 'given') { const c = cents(el.value); if (Number.isNaN(c)) return toast('Enter an amount like 20.00.'); pay.given = c; return renderPay(); }
   if (el.id === 'zimg' && el.files[0]) {
-    const img = new Image(), url = URL.createObjectURL(el.files[0]);
-    img.onload = () => { const s = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = img.width * s; c.height = img.height * s; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); db.pay.zelle.img = c.toDataURL('image/jpeg', .85); URL.revokeObjectURL(url); save(); render(); };
-    img.onerror = () => toast('That picture could not be opened. Try a screenshot.'); img.src = url; return;
+    try { db.pay.zelle.img = await shrink(el.files[0], 900); save(); render(); } catch { toast('That picture could not be opened. Try a screenshot.'); }
+    return;
   }
   if (el.id === 'rest' && el.files[0]) {
     let x; try { x = JSON.parse(await el.files[0].text()); } catch { /* handled below */ }
     el.value = '';
-    if (!x || !Array.isArray(x.items) || !Array.isArray(x.orders)) return toast('That file is not a Counter backup.');
-    return confirmBox('Replace everything on this iPad?', `The backup has ${x.items.length} items and ${x.orders.length} orders. It replaces the ${db.orders.length} orders here now.`, 'Restore backup', () => { db = clean(x); if (save()) toast('Backup restored'); render(); });
+    if (!x || !Array.isArray(x.items) || !Array.isArray(x.orders)) return toast('That file is not a Cafe Mo2 backup.');
+    return confirmBox('Replace everything on this iPad?', `The backup has ${x.items.length} items and ${x.orders.length} orders. It replaces the ${db.orders.length} orders here now.`, 'Restore backup', () => { db = clean(x); pics = cleanPics(x.pics); if (savePics() && save()) toast('Backup restored'); render(); });
   }
+  if (el.id === 'who') { db.who = el.value.trim(); save(); return; }
   const f = el.dataset.f; if (!f) return;
   const path = f.split('.'), last = path.pop(), obj = path.reduce((o, k) => o[k], db);
   let v = el.type === 'checkbox' ? el.checked : el.value.trim();
@@ -282,7 +392,10 @@ document.addEventListener('change', async e => {
   setTimeout(() => { const at = document.activeElement?.dataset?.f; render(); if (at) document.querySelector(`[data-f="${at}"]`)?.focus(); }, 0);
 });
 
-render();
+document.addEventListener('input', e => { if (e.target.id === 'find') { query = e.target.value; filter(); } else if (e.target.id === 'who') db.who = e.target.value.trim(); });
+
+save(); render();
 if (loadFailed) toast('Saved data could not be read. Restore a backup in Setup.');
 navigator.storage?.persist?.();
-if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!native && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+
