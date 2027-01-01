@@ -1,5 +1,5 @@
 // Keeps the app working with no internet. Fresh files win when online.
-const CACHE = 'counter-v3';
+const CACHE = 'counter-v4';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'qr.js', 'manifest.webmanifest', 'icon.png', 'logo.png', 'drinks.webp'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('counter-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

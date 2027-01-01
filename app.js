@@ -2,30 +2,43 @@
 const KEY = 'counter.v1', IMG = 'counter.v1.img';
 const METHODS = ['zelle', 'venmo', 'cashapp', 'other', 'cash'];
 // Order of the drinks in drinks.webp, five to a row.
-const ART = ['espresso', 'doppio', 'ristretto', 'lungo', 'americano', 'americano-iced', 'macchiato', 'con-panna', 'cortado', 'cortado-iced', 'flat-white', 'flat-white-iced', 'cappuccino', 'latte', 'latte-iced', 'latte-macchiato', 'mocha', 'mocha-iced', 'affogato', 'shakerato', 'espresso-tonic', 'cold-brew'];
+const ART = ['espresso', 'doppio', 'ristretto', 'lungo', 'americano', 'americano-iced', 'macchiato', 'con-panna', 'cortado', 'cortado-iced', 'flat-white', 'flat-white-iced', 'cappuccino', 'latte', 'latte-iced', 'latte-macchiato', 'mocha', 'mocha-iced', 'affogato', 'shakerato', 'espresso-tonic', 'cold-brew', 'espresso-iced', 'macchiato-iced', 'cappuccino-iced'];
+// Pictures of drinks made with milk. These start out offering milk choices.
+const MILKY = /^(macchiato|cortado|flat-white|cappuccino|latte|latte-macchiato|mocha)(-iced)?$/;
+const MILKS = [['Whole milk', 0], ['Oat milk', 0], ['Almond milk', 0], ['Skim milk', 0]];
+const EXTRAS = [['Extra shot', 0], ['Decaf', 0], ['Vanilla syrup', 0], ['No sugar', 0]];
+const ICE = ['Regular ice', 'Less ice', 'No ice'];
 const ROWS = Math.ceil(ART.length / 5);
-// name, price in cents, category, picture, can also be iced, description
+// name, price in cents, category, picture, description
 const CLASSICS = [
-  ['Espresso', 350, 'Espresso', 'espresso', 0, 'Fudge, cherries, consistency'],
-  ['Doppio', 450, 'Espresso', 'doppio', 0, 'Double shot'],
-  ['Ristretto', 350, 'Espresso', 'ristretto', 0, 'Short pull, syrupy and sweet'],
-  ['Lungo', 400, 'Espresso', 'lungo', 0, 'Long pull, lighter body'],
-  ['Americano', 400, 'Espresso', 'americano', 1, 'Espresso, water'],
-  ['Macchiato', 400, 'Espresso', 'macchiato', 0, 'Espresso, a spot of foam'],
-  ['Con Panna', 450, 'Espresso', 'con-panna', 0, 'Espresso, whipped cream'],
-  ['Cortado', 500, 'With milk', 'cortado', 1, 'Equal espresso and milk'],
-  ['Flat White', 550, 'With milk', 'flat-white', 1, 'Double shot, thin microfoam'],
-  ['Cappuccino', 600, 'With milk', 'cappuccino', 0, 'Espresso, milk, deep foam, cocoa'],
-  ['Latte', 650, 'With milk', 'latte', 1, 'Espresso, silky milk'],
-  ['Latte Macchiato', 650, 'With milk', 'latte-macchiato', 0, 'Milk stained with espresso'],
-  ['Mocha', 600, 'With milk', 'mocha', 1, 'Espresso, chocolate, milk, cream'],
-  ['Affogato', 650, 'Chilled', 'affogato', 0, 'Espresso over vanilla ice cream'],
-  ['Shakerato', 550, 'Chilled', 'shakerato', 0, 'Espresso shaken hard over ice'],
-  ['Espresso Tonic', 600, 'Chilled', 'espresso-tonic', 0, 'Espresso, tonic, ice'],
-  ['Cold Brew', 550, 'Chilled', 'cold-brew', 0, 'Dark chocolate, cola, cherry'],
+  ['Espresso', 350, 'Espresso', 'espresso', 'Fudge, cherries, consistency'],
+  ['Doppio', 450, 'Espresso', 'doppio', 'Double shot'],
+  ['Ristretto', 350, 'Espresso', 'ristretto', 'Short pull, syrupy and sweet'],
+  ['Lungo', 400, 'Espresso', 'lungo', 'Long pull, lighter body'],
+  ['Americano', 400, 'Espresso', 'americano', 'Espresso, water'],
+  ['Macchiato', 400, 'Espresso', 'macchiato', 'Espresso, a spot of foam'],
+  ['Con Panna', 450, 'Espresso', 'con-panna', 'Espresso, whipped cream'],
+  ['Cortado', 500, 'With milk', 'cortado', 'Equal espresso and milk'],
+  ['Flat White', 550, 'With milk', 'flat-white', 'Double shot, thin microfoam'],
+  ['Cappuccino', 600, 'With milk', 'cappuccino', 'Espresso, milk, deep foam, cocoa'],
+  ['Latte', 650, 'With milk', 'latte', 'Espresso, silky milk'],
+  ['Latte Macchiato', 650, 'With milk', 'latte-macchiato', 'Milk stained with espresso'],
+  ['Mocha', 600, 'With milk', 'mocha', 'Espresso, chocolate, milk, cream'],
+  ['Iced Espresso', 350, 'Iced', 'espresso-iced', 'Double shot over ice'],
+  ['Iced Americano', 400, 'Iced', 'americano-iced', 'Espresso, cold water, ice'],
+  ['Iced Macchiato', 400, 'Iced', 'macchiato-iced', 'Espresso, a little milk, ice'],
+  ['Iced Cortado', 500, 'Iced', 'cortado-iced', 'Equal espresso and milk, ice'],
+  ['Iced Flat White', 550, 'Iced', 'flat-white-iced', 'Double shot, milk, ice'],
+  ['Iced Cappuccino', 600, 'Iced', 'cappuccino-iced', 'Espresso, milk, cold foam, cocoa'],
+  ['Iced Latte', 650, 'Iced', 'latte-iced', 'Espresso, cold milk, ice'],
+  ['Iced Mocha', 600, 'Iced', 'mocha-iced', 'Espresso, chocolate, milk, cream'],
+  ['Cold Brew', 550, 'Iced', 'cold-brew', 'Dark chocolate, cola, cherry'],
+  ['Espresso Tonic', 600, 'Iced', 'espresso-tonic', 'Espresso, tonic, ice'],
+  ['Shakerato', 550, 'Iced', 'shakerato', 'Espresso shaken hard over ice'],
+  ['Affogato', 650, 'Iced', 'affogato', 'Espresso over vanilla ice cream'],
 ];
 const OLD_SAMPLES = { Coffee: 350, 'Iced latte': 525, Lemonade: 400, Croissant: 425, 'Banana bread': 475, 'Turkey sandwich': 950, 'Tote bag': 1800 };
-const classicItems = () => CLASSICS.map(([name, price, cat, art, ice, desc]) => ({ id: uid(), name, price, cat, art, iced: ice ? art + '-iced' : '', desc, taxable: true }));
+const classicItems = () => CLASSICS.map(([name, price, cat, art, desc]) => ({ id: uid(), name, price, cat, art, desc, milk: MILKY.test(art), taxable: true }));
 
 // Inside the iPad app, data goes to a file through the native side. In a browser it stays in browser storage.
 const native = window.webkit?.messageHandlers?.mo2;
@@ -36,8 +49,9 @@ const store = {
 window.nativeSaveFailed = () => toast('Not saved: the iPad could not write the file. Check free storage.');
 
 const blank = () => ({
-  v: 2, shop: { name: 'Cafe Mo2', tax: 0, tips: false },
+  v: 3, shop: { name: 'Cafe Mo2', tax: 0, tips: false },
   items: [], orders: [], cart: [], who: '', nextNo: 1, tap: '',
+  milks: MILKS.map(([name, price]) => ({ name, price })), extras: EXTRAS.map(([name, price]) => ({ name, price })),
   pay: {
     zelle: { on: false, name: '', contact: '', link: '', img: '', pct: 0, fix: 0 },
     venmo: { on: false, user: '', pct: 1.9, fix: 10 },
@@ -61,9 +75,10 @@ function clean(x) {
   if (!x || typeof x !== 'object') { d.items = classicItems(); return d; }
   Object.assign(d.shop, { name: s(x.shop?.name) || d.shop.name, tax: n(x.shop?.tax), tips: !!x.shop?.tips });
   const line = i => ({ id: s(i.id) || uid(), name: s(i.name), price: Math.round(n(i.price)), taxable: i.taxable !== false, art: pic(i.art) });
-  const sold = i => ({ ...line(i), item: s(i.item), qty: Math.max(1, Math.round(n(i.qty, 1))) });
+  const sold = i => ({ ...line(i), item: s(i.item), qty: Math.max(1, Math.round(n(i.qty, 1))), base: Math.round(n(i.base, n(i.price))), milk: s(i.milk), ice: ICE.slice(1).includes(i.ice) ? i.ice : '', extras: Array.isArray(i.extras) ? i.extras.map(s) : [], note: s(i.note) });
   const arr = v => Array.isArray(v) ? v.filter(i => i && typeof i === 'object') : [];
-  d.items = arr(x.items).map(i => ({ ...line(i), cat: s(i.cat), desc: s(i.desc), iced: pic(i.iced) }));
+  d.items = arr(x.items).map(i => ({ ...line(i), cat: s(i.cat), desc: s(i.desc), milk: !!i.milk }));
+  for (const k of ['milks', 'extras']) if (Array.isArray(x[k])) d[k] = arr(x[k]).filter(o => s(o.name).trim()).map(o => ({ name: s(o.name).trim(), price: Math.round(n(o.price)) }));
   d.cart = arr(x.cart).map(sold); d.who = s(x.who);
   d.orders = arr(x.orders).map(o => ({
     id: s(o.id) || uid(), no: n(o.no), at: n(o.at), who: s(o.who), lines: arr(o.lines).map(sold),
@@ -77,12 +92,26 @@ function clean(x) {
   }
   if (!/^data:image\//.test(d.pay.zelle.img)) d.pay.zelle.img = '';
   d.tap = METHODS.includes(x.tap) ? x.tap : '';
-  if (x.v !== 2) { // First run of the Cafe Mo2 version: swap the old samples for the classics, keep everything the shop added.
+  if (!(x.v >= 2)) { // First run of the Cafe Mo2 version: swap the old samples for the classics, keep everything the shop added.
     d.items = d.items.filter(i => OLD_SAMPLES[i.name] !== i.price);
     const have = new Set(d.items.map(i => i.name.toLowerCase()));
     d.items = [...classicItems().filter(i => !have.has(i.name.toLowerCase())), ...d.items];
-  }
+  } else if (x.v < 3) splitIced(d, arr(x.items));
   return d;
+}
+// Version 2 had one card with a hot/iced switch. Give each iced drink its own card, at the shop's own price.
+function splitIced(d, old) {
+  const names = new Set(d.items.map(i => i.name.toLowerCase())), made = [];
+  for (const i of d.items) { i.milk = MILKY.test(i.art); if (i.cat === 'Chilled') i.cat = 'Iced'; }
+  const add = i => { if (!names.has(i.name.toLowerCase())) { names.add(i.name.toLowerCase()); made.push(i); } };
+  for (const c of classicItems().filter(c => c.name.startsWith('Iced '))) {
+    const hot = old.find(i => 'Iced ' + i.name === c.name);
+    if (hot?.iced) add({ ...c, price: d.items.find(i => i.id === hot.id)?.price ?? c.price, taxable: hot.taxable !== false });
+    else if (/^(espresso|macchiato|cappuccino)-/.test(c.art) && hot) add({ ...c, price: d.items.find(i => i.id === hot.id)?.price ?? c.price });
+  }
+  for (const h of old) if (h.iced && ART.includes(h.iced)) add({ id: uid(), name: 'Iced ' + h.name, price: Math.round(+h.price) || 0, cat: 'Iced', art: h.iced, desc: String(h.desc || ''), milk: MILKY.test(h.iced), taxable: h.taxable !== false });
+  const at = d.items.findIndex(i => i.cat === 'Iced');
+  d.items.splice(at < 0 ? d.items.length : at, 0, ...made);
 }
 const cleanPics = x => Object.fromEntries(Object.entries(x && typeof x === 'object' ? x : {}).filter(([, v]) => /^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(v)));
 let db, pics = {}, loadFailed = false;
@@ -90,7 +119,6 @@ try { const raw = store.get(KEY); db = clean(JSON.parse(raw || 'null')); }
 catch { loadFailed = true; store.set(KEY + '.damaged', store.get(KEY) || ''); db = clean(null); }
 try { pics = cleanPics(JSON.parse(store.get(IMG) || '{}')); } catch { pics = {}; }
 let view = 'sell', cat = '', query = '', day = dayOf(Date.now()), pay = null, wake = null, printNext = false;
-const cold = new Set(); // items currently switched to iced
 
 const full = () => toast('Not saved: storage is full. Save a backup in Setup, then remove some photos.');
 function save() { try { store.set(KEY, JSON.stringify(db)); return true; } catch { full(); return false; } }
@@ -113,6 +141,10 @@ function art(key, id, name) {
   return `<span class="art" style="background-image:url(drinks.webp);background-size:500% ${ROWS * 100}%;background-position:${n % 5 * 25}% ${Math.floor(n / 5) * 100 / (ROWS - 1)}%"></span>`;
 }
 
+// What was changed about a drink, in words. Empty when it is made the usual way.
+const detail = l => [l.milk, l.ice, ...(l.extras || [])].filter(Boolean).join(', ') + (l.note ? `${l.milk || l.ice || l.extras?.length ? '. ' : ''}${l.note}` : '');
+const same = (a, b) => a.item === b.item && a.name === b.name && a.price === b.price && a.base === b.base && a.taxable === b.taxable && detail(a) === detail(b);
+const isIced = i => i.cat === 'Iced' || /-iced$|^cold-brew$|^espresso-tonic$/.test(i.art);
 function totals() {
   let sub = 0, taxable = 0;
   for (const l of db.cart) { sub += l.price * l.qty; if (l.taxable) taxable += l.price * l.qty; }
@@ -158,9 +190,8 @@ const clock = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute:
 setInterval(() => { const c = $('.clock'); if (c) c.textContent = clock(); }, 10000);
 
 function card(i) {
-  const ice = i.iced && cold.has(i.id), n = db.cart.filter(l => l.item === i.id).reduce((a, l) => a + l.qty, 0);
-  return `<article class="card ${ice || (!i.iced && i.cat === 'Chilled') ? 'iced' : ''}" data-name="${esc(i.name.toLowerCase() + ' ' + i.desc.toLowerCase())}"><button class="stage" data-a="add" data-v="${esc(i.id)}" aria-label="Add ${esc(i.name)}">${art(ice ? i.iced : i.art, i.id, i.name)}${n ? `<span class="count num">${n}</span>` : ''}</button>
-  ${i.iced ? `<button class="temp ${ice ? 'cold' : ''}" data-a="temp" data-v="${esc(i.id)}" aria-label="${esc(i.name)} is ${ice ? 'iced. Switch to hot' : 'hot. Switch to iced'}">${icon(ice ? 'ice' : 'hot')}</button>` : ''}
+  const n = db.cart.filter(l => l.item === i.id).reduce((a, l) => a + l.qty, 0);
+  return `<article class="card ${isIced(i) ? 'iced' : ''}" data-name="${esc(i.name.toLowerCase() + ' ' + i.desc.toLowerCase())}"><button class="stage" data-a="add" data-v="${esc(i.id)}" aria-label="Add ${esc(i.name)}">${art(i.art, i.id, i.name)}${n ? `<span class="count num">${n}</span>` : ''}</button>
   <h3>${esc(i.name)}</h3><p>${esc(i.desc)}</p><div class="buy"><span class="num">${money(i.price)}</span><button data-a="add" data-v="${esc(i.id)}" aria-label="Add ${esc(i.name)}">${icon('plus')}</button></div></article>`;
 }
 function sell() {
@@ -172,7 +203,7 @@ function sell() {
   <div class="grid"><h2>${esc(cat || 'All drinks')}</h2>${items.map(card).join('')}
   <article class="card own"><button class="stage" data-a="custom" aria-label="Add a custom amount">${icon('plus')}</button><h3>Custom amount</h3><p>Anything not on the menu</p></article></div></section>
   <aside class="till" aria-label="Current order"><div class="slot"></div><div class="feed"><div class="paper ${printNext ? 'print' : ''}"><span class="logo"></span><div class="who"><b>${esc(db.shop.name)}</b>${new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</div>
-  ${db.cart.map(l => `<div class="line"><span class="name">${esc(l.name)}</span><span class="num">${money(l.price * l.qty)}</span><div class="qty"><button data-a="less" data-v="${esc(l.id)}" aria-label="One fewer ${esc(l.name)}">${icon('minus')}</button><span class="num">${l.qty}</span><button data-a="more" data-v="${esc(l.id)}" aria-label="One more ${esc(l.name)}">${icon('plus')}</button></div></div>`).join('') || '<p class="hint"><i>Ready when you are</i>Tap a drink to print the first line.</p>'}
+  ${db.cart.map(l => `<div class="line"><span class="name">${esc(l.name)}</span><span class="num">${money(l.price * l.qty)}</span>${detail(l) ? `<span class="mods">${esc(detail(l))}</span>` : ''}<div class="qty"><button data-a="less" data-v="${esc(l.id)}" aria-label="One fewer ${esc(l.name)}">${icon('minus')}</button><span class="num">${l.qty}</span><button data-a="more" data-v="${esc(l.id)}" aria-label="One more ${esc(l.name)}">${icon('plus')}</button><button class="edit" data-a="edit" data-v="${esc(l.id)}" aria-label="Edit ${esc(l.name)}">Edit</button></div></div>`).join('') || '<p class="hint"><i>Ready when you are</i>Tap a drink to print the first line.</p>'}
   ${db.shop.tax && db.cart.length ? `<div class="sums num"><div><span>Subtotal</span><span>${money(t.sub)}</span></div><div><span>Tax ${db.shop.tax}%</span><span>${money(t.tax)}</span></div></div>` : ''}</div></div>
   <div class="due-card"><div class="due-top"><b>Order ${db.nextNo}</b>${db.cart.length ? '<button data-a="clear">Clear</button>' : ''}</div>
   ${db.cart.length ? `<div class="thumbs">${db.cart.slice(-4).map(l => art(l.art, l.item, l.name)).join('')}<b>${count} ${count === 1 ? 'item' : 'items'}</b></div><input id="who" maxlength="40" placeholder="Name for the cup" aria-label="Name for the cup" value="${esc(db.who)}">` : ''}
@@ -195,7 +226,7 @@ function sales() {
   ${list.length ? `<h2>How they paid</h2><table><tr><th>Paid with</th><th class="r">Orders</th><th class="r">Taken</th><th class="r">Est. fees</th><th class="r">You keep</th></tr>
   ${Object.entries(by).map(([k, b]) => `<tr><td>${esc(k)}</td><td class="r">${b.n}</td><td class="r">${money(b.total)}</td><td class="r">${money(b.fee)}</td><td class="r">${money(b.total - b.fee)}</td></tr>`).join('')}</table>
   <p class="note" style="margin-top:12px">Includes ${money(sum('tax'))} tax and ${money(sum('tip'))} tips. Refunded orders are left out.</p>
-  <h2>Orders</h2><table>${list.map(o => `<tr class="${o.refunded ? 'void' : ''}"><td class="num">${o.no}</td><td class="num">${new Date(o.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</td><td>${o.who ? `<b>${esc(o.who)}</b><br>` : ''}${esc(o.lines.map(l => `${l.qty} ${l.name}`).join(', '))}</td><td>${esc(o.refunded ? 'Refunded' : o.label)}</td><td class="r tot">${money(o.total)}</td><td class="r"><button class="btn" data-a="refund" data-v="${esc(o.id)}">${o.refunded ? 'Undo' : 'Refund'}</button></td></tr>`).join('')}</table>` : ''}
+  <h2>Orders</h2><table>${list.map(o => `<tr class="${o.refunded ? 'void' : ''}"><td class="num">${o.no}</td><td class="num">${new Date(o.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</td><td>${o.who ? `<b>${esc(o.who)}</b><br>` : ''}${esc(o.lines.map(l => `${l.qty} ${l.name}${detail(l) ? ` (${detail(l)})` : ''}`).join(', '))}</td><td>${esc(o.refunded ? 'Refunded' : o.label)}</td><td class="r tot">${money(o.total)}</td><td class="r"><button class="btn" data-a="refund" data-v="${esc(o.id)}">${o.refunded ? 'Undo' : 'Refund'}</button></td></tr>`).join('')}</table>` : ''}
   <h2>Export</h2><p class="note">Every order from every day, ready for a spreadsheet or your accountant.</p><button class="btn fill" data-a="csv" ${db.orders.length ? '' : 'disabled'}>Export all orders</button></div></main>`;
 }
 
@@ -217,6 +248,8 @@ function setup() {
   <label style="max-width:320px"><span>Sticker opens</span><select data-f="tap"><option value="">No sticker</option>${taps.map(k => `<option value="${k}" ${db.tap === k ? 'selected' : ''}>${esc(label(k))}</option>`).join('')}</select></label>
   ${tl ? `<div class="linkbox">${esc(tl)}</div><p class="note">Write this link to the sticker from an iPhone with any free NFC writing app, as a URL record. Then lock the tag so nobody can swap your link.</p><button class="btn" data-a="copy">Copy link</button>` : ''}
   <h2>Items</h2>${db.items.length ? `<table>${db.items.map(i => `<tr><td>${art(i.art, i.id, i.name)}</td><td>${esc(i.name)}</td><td>${esc(i.cat)}</td><td class="r">${money(i.price)}</td><td class="r"><button class="btn" data-a="item" data-v="${esc(i.id)}">Edit</button></td></tr>`).join('')}</table>` : ''}<div class="row" style="margin-top:12px"><button class="btn fill" data-a="item">Add an item</button><button class="btn" data-a="classics">Add missing classics</button></div>
+  <h2>Milk and extras</h2><p class="note">These are the choices when you tap Edit on a drink in an order. A price here is added to the drink.</p>
+  ${[['milks', 'Milk', 'Add a milk'], ['extras', 'Extras', 'Add an extra']].map(([k, n, a]) => `<div class="choices"><b>${n}</b>${db[k].map((o, i) => `<button class="btn" data-a="option" data-v="${k}.${i}">${esc(o.name)}${k === 'milks' && !i ? ' <small>default</small>' : o.price ? ` <small>+${money(o.price)}</small>` : ''}</button>`).join('')}<button class="btn line-btn" data-a="option" data-v="${k}.">${a}</button></div>`).join('')}
   <h2>Backup</h2><p class="note">Everything is stored only on this iPad. Save a backup somewhere else regularly: deleting the app deletes your sales. The backup includes your photos.</p><div class="row"><button class="btn" data-a="backup">Save backup</button><button class="btn" data-a="restore">Restore backup</button><input type="file" id="rest" accept=".json,application/json" hidden></div></div></main>`;
 }
 
@@ -265,7 +298,7 @@ function markPaid() {
   if (pay.method === 'cash' && pay.given !== null && pay.given < pay.total) return toast('Cash received is less than the total.');
   const order = { id: uid(), no: pay.no, at: Date.now(), who: db.who, lines: db.cart, sub: pay.sub, tax: pay.tax, tip: pay.tip, total: pay.total, fee: feeFor(pay.method, pay.total), method: pay.method, label: label(pay.method), refunded: false };
   const cart = db.cart, who = db.who;
-  db.orders.push(order); db.cart = []; db.who = ''; cold.clear(); db.nextNo++;
+  db.orders.push(order); db.cart = []; db.who = ''; db.nextNo++;
   if (!save()) { db.orders.pop(); db.cart = cart; db.who = who; db.nextNo--; return; }
   pay.change = pay.method === 'cash' && pay.given !== null ? pay.given - pay.total : 0; pay.who = who; pay.step = 'done'; day = dayOf(Date.now()); renderPay();
 }
@@ -280,7 +313,7 @@ const buttons = (ok, extra = '', cls = 'fill') => `<div class="row"><button clas
 const confirmBox = (title, text, ok, fn) => ask(`<h2>${title}</h2><p>${text}</p>${buttons(ok, '', 'danger')}`, () => { fn(); });
 
 function itemDialog(id) {
-  const i = db.items.find(x => x.id === id) || { name: '', price: null, cat, desc: '', art: '', iced: '', taxable: true }, mine = id && pics[id];
+  const i = db.items.find(x => x.id === id) || { name: '', price: null, cat, desc: '', art: '', milk: false, taxable: true }, mine = id && pics[id];
   let photo = mine || '';
   ask(`<h2>${id ? 'Edit item' : 'Add an item'}</h2><label><span>Name</span><input name="name" required maxlength="60" value="${esc(i.name)}"></label>
   <div class="fields"><label><span>Price</span><input name="price" required inputmode="decimal" placeholder="0.00" value="${i.price === null ? '' : plain(i.price)}"></label><label><span>Category</span><input name="cat" maxlength="30" list="catlist" value="${esc(i.cat)}"></label></div><datalist id="catlist">${[...new Set(db.items.map(x => x.cat).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('')}</datalist>
@@ -288,20 +321,63 @@ function itemDialog(id) {
   <div><b style="font-weight:600">Picture</b><fieldset class="pics"><label id="mine" ${photo ? '' : 'hidden'}><input type="radio" name="art" value="*" ${photo ? 'checked' : ''} aria-label="Your photo"><span class="art photo" ${photo ? `style="background-image:url(${photo})"` : ''}></span></label>${['', ...ART].map(a => `<label><input type="radio" name="art" value="${a}" aria-label="${a || 'No picture'}" ${!photo && a === i.art ? 'checked' : ''}>${art(a, '', i.name || 'A')}</label>`).join('')}</fieldset></div>
   <label><span>Or use your own photo</span><input type="file" accept="image/*" id="shot"></label>
   <label class="check"><input type="checkbox" name="taxable" ${i.taxable ? 'checked' : ''}><span style="margin:0">Charge sales tax</span></label>
-  <label class="check" id="icebox"><input type="checkbox" name="iced" ${i.iced ? 'checked' : ''}><span style="margin:0">Offer it hot or iced</span></label>
+  <label class="check" ><input type="checkbox" name="milk" ${i.milk ? 'checked' : ''}><span style="margin:0">Made with milk, offer milk choices</span></label>
   ${buttons(id ? 'Save item' : 'Add item', id ? `<button type="button" class="btn danger" data-a="delitem" data-v="${esc(id)}">Delete</button>` : '')}`, f => {
     const price = cents(f.get('price')), name = f.get('name').trim(), a = f.get('art') || '';
     if (!name) return 'Give the item a name.';
     if (Number.isNaN(price)) return 'Enter a price like 4.50.';
     const own = a === '*', base = own ? i.art : a, key = id || uid();
-    const ice = f.get('iced') ? (ART.includes(base + '-iced') ? base + '-iced' : i.iced || base || 'latte-iced') : '';
-    const n = { id: key, name, price, cat: f.get('cat').trim(), desc: f.get('desc').trim(), art: base, iced: ice, taxable: !!f.get('taxable') };
+    const n = { id: key, name, price, cat: f.get('cat').trim(), desc: f.get('desc').trim(), art: base, milk: !!f.get('milk'), taxable: !!f.get('taxable') };
     const before = pics[key]; if (own) pics[key] = photo; else delete pics[key];
     if (before !== pics[key] && !savePics()) { if (before) pics[key] = before; else delete pics[key]; return 'That photo does not fit in storage. Pick a drink picture instead.'; }
     if (id) db.items[db.items.findIndex(x => x.id === id)] = n; else db.items.push(n);
     save(); render();
   });
   $('#shot').onchange = async e => { try { photo = await shrink(e.target.files[0], 420); const m = $('#mine'); m.hidden = false; m.querySelector('.art').style.backgroundImage = `url(${photo})`; m.querySelector('input').checked = true; m.parentElement.scrollLeft = 0; } catch { toast('That picture could not be opened. Try a screenshot.'); } };
+}
+// Change one drink in the order: milk, ice, extras and a note.
+function editDialog(id) {
+  const l = db.cart.find(x => x.id === id), i = db.items.find(x => x.id === l.item), def = db.milks[0]?.name;
+  // Keep a choice that has since been removed from Setup, so editing doesn't lose it.
+  const has = (list, n) => list.some(o => o.name === n), milks = [...db.milks], extras = [...db.extras];
+  if (l.milk && !has(milks, l.milk)) milks.push({ name: l.milk, price: 0 });
+  for (const e of l.extras) if (!has(extras, e)) extras.push({ name: e, price: 0 });
+  const chip = (type, name, value, on, price) => `<label class="chip"><input type="${type}" name="${name}" value="${esc(value)}" ${on ? 'checked' : ''}><span>${esc(value)}${price ? ` <small>+${money(price)}</small>` : ''}</span></label>`;
+  const set = (title, body) => `<fieldset class="chips"><legend>${title}</legend>${body}</fieldset>`;
+  const milky = i ? i.milk : !!l.milk, icy = i ? isIced(i) : !!l.ice;
+  const cost = f => l.base + (milky && f.get('milk') !== def ? milks.find(o => o.name === f.get('milk'))?.price || 0 : 0) + f.getAll('extra').reduce((a, n) => a + (extras.find(o => o.name === n)?.price || 0), 0);
+  ask(`<div class="edit-top">${art(l.art, l.item, l.name)}<div><h2>${esc(l.name)}</h2><span class="num" id="cost">${money(l.price)}</span></div></div>
+  ${l.qty > 1 ? set('Change', chip('radio', 'many', 'Just one', true) + chip('radio', 'many', `All ${l.qty}`, false)) : ''}
+  ${milky && milks.length ? set('Milk', milks.map((o, n) => chip('radio', 'milk', o.name, l.milk ? o.name === l.milk : !n, n ? o.price : 0)).join('')) : ''}
+  ${icy ? set('Ice', ICE.map((o, n) => chip('radio', 'ice', o, l.ice ? o === l.ice : !n)).join('')) : ''}
+  ${l.item && extras.length ? set('Extras', extras.map(o => chip('checkbox', 'extra', o.name, l.extras.includes(o.name), o.price)).join('')) : ''}
+  <label><span>Note</span><input name="note" maxlength="120" placeholder="Anything else the barista should know" value="${esc(l.note)}"></label>
+  ${buttons('Save changes')}`, f => {
+    const n = { ...l, price: cost(f), milk: milky && f.get('milk') && f.get('milk') !== def ? f.get('milk') : '', ice: icy && f.get('ice') !== ICE[0] ? f.get('ice') || '' : '', extras: f.getAll('extra'), note: f.get('note').trim() };
+    if (l.qty > 1 && f.get('many') === 'Just one') { n.id = uid(); n.qty = 1; }
+    if (same(n, l)) return;
+    const at = db.cart.indexOf(l), twin = db.cart.find(x => x !== l && same(x, n));
+    if (n.id !== l.id) { l.qty--; if (twin) twin.qty++; else db.cart.splice(at + 1, 0, n); }
+    else if (twin) { twin.qty += n.qty; db.cart.splice(at, 1); }
+    else db.cart[at] = n;
+    save(); render();
+  });
+  const form = $('#dlg form'); form.onchange = () => { $('#cost').textContent = money(cost(new FormData(form))); };
+}
+// Add or change a milk or extra in Setup.
+function optionDialog(v) {
+  const [k, n] = v.split('.'), list = db[k], o = n === '' ? null : list[+n], milk = k === 'milks', first = milk && (n === '0' || !list.length);
+  ask(`<h2>${o ? 'Edit' : 'Add'} ${milk ? 'milk' : 'extra'}</h2><label><span>Name</span><input name="name" required maxlength="40" value="${esc(o?.name)}"></label>
+  ${first ? '<p>This is the default milk, so it never adds to the price.</p>' : `<label><span>Added to the price</span><input name="price" inputmode="decimal" placeholder="0.00" value="${o ? plain(o.price) : ''}"></label>`}
+  ${milk && !first ? '<label class="check"><input type="checkbox" name="first"><span style="margin:0">Use as the default milk</span></label>' : ''}
+  ${buttons(o ? 'Save' : 'Add', o ? `<button type="button" class="btn danger" data-a="deloption" data-v="${v}">Delete</button>` : '')}`, f => {
+    const name = f.get('name').trim(), lead = first || !!f.get('first'), price = lead ? 0 : cents(f.get('price')?.trim() || '0');
+    if (!name) return 'Give it a name.';
+    if (Number.isNaN(price)) return 'Enter a price like 0.75, or leave it empty.';
+    if (list.some(x => x !== o && x.name.toLowerCase() === name.toLowerCase())) return 'That name is already on the list.';
+    const next = { name, price }; if (o) list.splice(+n, 1);
+    list.splice(lead ? 0 : o ? +n : list.length, 0, next); save(); render();
+  });
 }
 // Scales a chosen picture down so many photos fit on the iPad.
 const shrink = (file, size) => new Promise((ok, no) => {
@@ -318,7 +394,7 @@ async function give(name, type, text) {
 function csv() {
   const q = v => { v = String(v); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; };
   const rows = [['Order', 'Date', 'Time', 'Name', 'Items', 'Subtotal', 'Tax', 'Tip', 'Total', 'Paid with', 'Estimated fee', 'Refunded']];
-  for (const o of db.orders) rows.push([o.no, dayOf(o.at), new Date(o.at).toLocaleTimeString('en-US'), o.who, o.lines.map(l => `${l.qty} x ${l.name}`).join('; '), plain(o.sub), plain(o.tax), plain(o.tip), plain(o.total), o.label, plain(o.fee), o.refunded ? 'Yes' : 'No']);
+  for (const o of db.orders) rows.push([o.no, dayOf(o.at), new Date(o.at).toLocaleTimeString('en-US'), o.who, o.lines.map(l => `${l.qty} x ${l.name}${detail(l) ? ` (${detail(l)})` : ''}`).join('; '), plain(o.sub), plain(o.tax), plain(o.tip), plain(o.total), o.label, plain(o.fee), o.refunded ? 'Yes' : 'No']);
   return rows.map(r => r.map(q).join(',')).join('\r\n');
 }
 
@@ -335,11 +411,10 @@ function sweep() { document.querySelectorAll('.fly').forEach(f => f.remove()); c
 
 const act = {
   view: v => { document.querySelectorAll('.fly').forEach(f => f.remove()); view = v; query = ''; render(); }, cat: v => { cat = v; render(); $('.grid').scrollTop = 0; $('.cats [aria-pressed=true]').scrollIntoView({ inline: 'nearest', block: 'nearest' }); },
-  temp: v => { if (!cold.delete(v)) cold.add(v); render(); },
   add: (v, b) => {
-    const i = db.items.find(x => x.id === v), ice = i.iced && cold.has(v), name = ice ? i.name + ', iced' : i.name;
-    const l = db.cart.find(x => x.item === v && x.name === name && x.price === i.price);
-    fly(b.closest('.card')); if (l) l.qty++; else { db.cart.push({ id: uid(), item: v, name, price: i.price, taxable: i.taxable, art: ice ? i.iced : i.art, qty: 1 }); printNext = true; }
+    const i = db.items.find(x => x.id === v), n = { id: uid(), item: v, name: i.name, price: i.price, base: i.price, taxable: i.taxable, art: i.art, qty: 1, milk: '', ice: '', extras: [], note: '' };
+    const l = db.cart.find(x => same(x, n));
+    fly(b.closest('.card')); if (l) l.qty++; else { db.cart.push(n); printNext = true; }
     save(); render(); if (!l) $('.feed').scrollTop = 1e6;
   },
   more: v => { db.cart.find(x => x.id === v).qty++; save(); render(); },
@@ -347,9 +422,10 @@ const act = {
   clear: () => confirmBox('Clear this order?', 'All items will be removed from the order.', 'Clear order', () => { db.cart = []; db.who = ''; save(); render(); }),
   custom: () => ask(`<h2>Custom amount</h2><label><span>Amount</span><input name="price" required inputmode="decimal" placeholder="0.00" autofocus></label><label><span>What is it for? (optional)</span><input name="name" maxlength="60"></label><label class="check"><input type="checkbox" name="taxable" checked><span style="margin:0">Charge sales tax</span></label>${buttons('Add to order')}`, f => {
     const price = cents(f.get('price')); if (!(price > 0)) return 'Enter an amount like 4.50.';
-    db.cart.push({ id: uid(), item: '', name: f.get('name').trim() || 'Custom amount', price, taxable: !!f.get('taxable'), art: '', qty: 1 }); printNext = true; save(); render();
+    db.cart.push({ id: uid(), item: '', name: f.get('name').trim() || 'Custom amount', price, base: price, milk: '', ice: '', extras: [], note: '', taxable: !!f.get('taxable'), art: '', qty: 1 }); printNext = true; save(); render();
   }),
   item: v => itemDialog(v), close: () => $('#dlg').close(),
+  edit: v => editDialog(v), option: v => optionDialog(v), deloption: v => { const [k, n] = v.split('.'); db[k].splice(+n, 1); if (k === 'milks' && db.milks[0]) db.milks[0].price = 0; $('#dlg').close(); save(); render(); },
   delitem: v => { $('#dlg').close(); confirmBox('Delete this item?', 'Past orders keep it.', 'Delete item', () => { db.items = db.items.filter(i => i.id !== v); delete pics[v]; savePics(); save(); render(); }); },
   classics: () => { const have = new Set(db.items.map(i => i.name.toLowerCase())), add = classicItems().filter(i => !have.has(i.name.toLowerCase())); db.items.push(...add); save(); render(); toast(add.length ? `${add.length} drinks added` : 'All the classics are already there'); },
   charge: () => { openPay(); if (pay) sweep(); }, cancel: closePay, paid: () => { markPaid(); if (pay?.step === 'done') sweep(); },

@@ -60,9 +60,6 @@ nav button[aria-current=page]{background:var(--deep);color:#fff}
 .count{position:absolute;right:10px;top:10px;min-width:30px;height:30px;border-radius:99px;padding:0 8px;background:var(--amber);font-weight:800;display:grid;place-items:center}
 .card h3{font-size:16px;font-weight:700;line-height:1.2;margin-top:10px}
 .card p{font-size:13px;line-height:1.3;color:var(--soft);margin:3px 4px 9px;flex:1}
-.temp{position:absolute;left:8px;top:8px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--orange);color:#fff}
-.temp.cold{background:#1F7F92}
-.temp svg.i{width:21px;height:21px}
 .buy{display:flex;justify-content:center;gap:6px}
 .buy span{min-height:44px;display:grid;place-items:center;padding:0 16px;border-radius:99px;background:var(--wash);font-weight:700}
 .buy button{width:44px;height:44px;border-radius:50%;background:var(--deep);color:#fff;display:grid;place-items:center}
@@ -87,6 +84,8 @@ nav button[aria-current=page]{background:var(--deep);color:#fff}
 .qty button{width:44px;height:40px;display:grid;place-items:center;border-radius:99px;background:var(--wash)}
 .qty svg.i{width:17px;height:17px}
 .qty span{min-width:38px;text-align:center;font-weight:700}
+.line .mods{grid-column:1/-1;font-size:14px;line-height:1.3;color:var(--soft);overflow-wrap:anywhere;padding-bottom:3px}
+.qty .edit{width:auto;padding:0 16px;margin-left:auto;font-weight:600;font-size:15px}
 .sums{font-size:14px;padding-top:10px}.sums div{display:flex;justify-content:space-between;color:var(--soft)}
 .hint{text-align:center;color:var(--soft);padding:18px 6px 6px}
 .hint i{display:block;font:italic 400 24px/1.15 var(--ital);color:var(--ink);margin-bottom:6px}
@@ -181,6 +180,19 @@ dialog h2{font-size:24px;font-weight:800;letter-spacing:-.015em}dialog form{disp
 .pics .art{height:84px;margin:0;border-radius:16px;background-color:var(--wash)}.pics .art.none{width:72px;font-size:28px}
 .pics input:checked+.art{box-shadow:0 0 0 3px #fff inset,0 0 0 3px var(--deep)}
 .pics input:focus-visible+.art{outline:3px solid #2F86D6;outline-offset:3px}
+/* Choices for one drink */
+.edit-top{display:flex;gap:16px;align-items:center}
+.edit-top .art{height:96px;flex:none;border-radius:18px;background-color:var(--wash)}.edit-top .art.none{width:82px;font-size:34px}
+#cost{font-size:20px;font-weight:700;color:var(--soft)}
+.chips{border:0;padding:0;min-width:0;display:flex;flex-wrap:wrap;gap:8px}
+.chips legend{font-weight:600;margin-bottom:6px;padding:0}
+.chip{position:relative;cursor:pointer}.chip input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+.chip span{display:flex;gap:6px;align-items:center;margin:0;min-height:44px;padding:0 17px;border-radius:99px;background:var(--wash);font-weight:600}
+.chip small{font-size:14px;color:inherit;opacity:.8}
+.chip input:checked+span{background:var(--deep);color:#fff}
+.chip input:focus-visible+span{outline:3px solid #2F86D6;outline-offset:2px}
+.choices{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.choices>b{width:64px;font-weight:600}
+.choices small{color:var(--soft);font-size:14px;font-weight:500}.line-btn{background:none;box-shadow:inset 0 0 0 1.5px var(--line)}
 .err{color:var(--stop);font-weight:600}.err:empty{display:none}
 #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:13px 22px;border-radius:99px;font-weight:600;z-index:9;opacity:0;pointer-events:none;transition:opacity .15s;max-width:90vw}
 #toast.on{opacity:1}
