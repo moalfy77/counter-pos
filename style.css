@@ -53,7 +53,7 @@ nav button[aria-current=page]{background:var(--deep);color:#fff}
 .card[hidden]{display:none}
 .stage{position:relative;border-radius:26px;background:linear-gradient(#fff 8%,var(--ground));transition:background-color .2s;overflow:hidden;width:100%;display:block}
 .card.iced .stage{background:linear-gradient(#F2FBFD 8%,#B9E3EC)}
-.stage .art{width:86%;margin:4% auto 0}
+.stage .art{width:100%;margin:-3% auto -4%}
 .stage .art.photo{width:100%;margin:0}
 .stage:active .art{transform:scale(.95)}
 .stage .art{transition:transform .12s}
