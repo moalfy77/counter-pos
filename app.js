@@ -270,7 +270,12 @@ function renderPay() {
     el.innerHTML = `<div class="pay-main one"><span class="logo" style="width:200px"></span><div class="due">${pay.change > 0 ? money(pay.change) : '<em>Thank you</em>'}</div><p class="say">${pay.change > 0 ? 'change due' : pay.who ? `Order ${pay.no} for ${esc(pay.who)}` : `Order ${pay.no} is paid`}</p><button class="big" data-a="cancel">Start next order</button></div>`; return;
   }
   if (pay.step === 'tip') {
-    el.innerHTML = top + `<div class="pay-main one"><p class="say">Add a tip?</p><div class="due">${money(pay.base)}</div><div class="opts">${[0, 10, 15, 20].map(x => { const c = Math.round(pay.sub * x / 100); return `<button class="big" data-a="tip" data-v="${c}">${x ? x + '%' : 'No tip'}${x ? `<small>${money(c)}</small>` : ''}</button>`; }).join('')}</div></div>`; return;
+    el.innerHTML = top + `<div class="pay-main one"><p class="say">Add a tip?</p><div class="due">${money(pay.base)}</div><div class="opts">${[0, 10, 15, 20].map(x => { const c = Math.round(pay.sub * x / 100); return `<button class="big" data-a="tip" data-v="${c}">${x ? x + '%' : 'No tip'}${x ? `<small>${money(c)}</small>` : ''}</button>`; }).join('')}<button class="big" data-a="tipstep" data-v="custom">Custom<small>You choose</small></button></div></div>`; return;
+  }
+  if (pay.step === 'custom') {
+    const c = cents(pay.typed) || 0, key = (v, show, name) => `<button class="big" data-a="key" data-v="${v}"${name ? ` aria-label="${name}"` : ''}>${show || v}</button>`;
+    el.innerHTML = top + `<div class="pay-main"><div><p class="say">Your tip</p><div class="due ${pay.typed ? '' : 'faint'}" aria-live="polite">$${pay.typed || '0'}</div><p class="say2">${money(pay.base)} order, ${money(pay.base + c)} with tip</p></div>
+      <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => key(n)).join('')}${key('.', '.', 'Decimal point')}${key(0)}${key('back', '⌫', 'Delete last digit')}<button class="big fill wide" data-a="tip" data-v="${c}" ${c ? '' : 'disabled'}>${c ? `Add ${money(c)} tip` : 'Enter an amount'}</button><button class="big wide" data-a="tipstep" data-v="tip">Back to tip choices</button></div></div>`; return;
   }
   const k = pay.method, tapHere = db.tap === k && tapLink(k), link = payLink(k, pay.total, pay.no);
   let left, right = '';
@@ -290,7 +295,7 @@ function renderPay() {
     if (link) { try { right = `<div class="code">${QR.svg(link)}</div>`; } catch (e) { right = `<p>${esc(e.message)}</p>`; } }
     else if (hasCode) right = `<div class="code"><img src="${esc(db.pay.zelle.img)}" alt="Zelle QR code"></div>`;
   }
-  el.innerHTML = top + `<div class="pay-main ${right ? '' : 'one'}"><div><div class="due">${money(pay.total)}</div>${left}</div>${right}</div>
+  el.innerHTML = top + `<div class="pay-main ${right ? '' : 'one'}"><div><div class="due">${money(pay.total)}</div>${db.shop.tips ? `<p class="say2">${pay.tip ? `Includes ${money(pay.tip)} tip` : 'No tip added'} <button class="btn redo" data-a="tipstep" data-v="tip">Change tip</button></p>` : ''}${left}</div>${right}</div>
   ${pay.ms.length > 1 ? `<div class="tabs">${pay.ms.map(m => `<button data-a="method" data-v="${m}" aria-pressed="${m === k}">${esc(label(m))}</button>`).join('')}</div>` : ''}`;
 }
 function markPaid() {
@@ -430,6 +435,11 @@ const act = {
   classics: () => { const have = new Set(db.items.map(i => i.name.toLowerCase())), add = classicItems().filter(i => !have.has(i.name.toLowerCase())); db.items.push(...add); save(); render(); toast(add.length ? `${add.length} drinks added` : 'All the classics are already there'); },
   charge: () => { openPay(); if (pay) sweep(); }, cancel: closePay, paid: () => { markPaid(); if (pay?.step === 'done') sweep(); },
   tip: v => { pay.tip = +v; pay.total = pay.base + pay.tip; pay.step = 'pay'; renderPay(); },
+  tipstep: v => { pay.tip = 0; pay.total = pay.base; pay.given = null; pay.typed = ''; pay.step = v; renderPay(); },
+  key: v => {
+    const t = pay.typed, n = v === 'back' ? t.slice(0, -1) : v === '.' ? (t.includes('.') ? t : (t || '0') + '.') : t === '0' ? v : t + v;
+    if (/^(\d{1,3}(\.\d{0,2})?)?$/.test(n)) { pay.typed = n; renderPay(); }
+  },
   method: v => { pay.method = v; renderPay(); }, given: v => { pay.given = +v; renderPay(); },
   day: v => { day = shift(day, +v); render(); }, goto: v => { day = v; render(); },
   refund: v => { const o = db.orders.find(x => x.id === v); if (o.refunded) { o.refunded = false; save(); return render(); } confirmBox(`Refund order ${o.no}?`, `This only updates your records. Send the ${money(o.total)} back yourself, by ${esc(o.label)}.`, 'Mark refunded', () => { o.refunded = true; save(); render(); }); },
@@ -441,6 +451,13 @@ const act = {
 };
 
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) act[b.dataset.a](b.dataset.v, b); });
+
+// A keyboard attached to the iPad also works on the custom tip page.
+document.addEventListener('keydown', e => {
+  if (pay?.step !== 'custom' || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (/^[0-9.]$/.test(e.key)) act.key(e.key); else if (e.key === 'Backspace') act.key('back'); else return;
+  e.preventDefault();
+});
 
 document.addEventListener('change', async e => {
   const el = e.target;

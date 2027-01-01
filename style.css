@@ -170,6 +170,9 @@ label.check{display:flex;gap:12px;align-items:center;padding:8px 0}
 .tabs button[aria-pressed=true],.big.fill{background:var(--ink);color:#fff}
 .opts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 .opts .big{min-width:126px}.opts small{display:block;font-weight:500;font-size:16px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(100%,400px);justify-self:center}
+.pad .big{min-height:66px;font-size:26px;padding:6px 12px}.pad .wide{grid-column:1/-1;font-size:18px;min-height:58px}
+.pad .big:disabled{opacity:.45}.say+.due{margin-top:10px}.due.faint{opacity:.35}.redo{background:rgba(255,255,255,.42);margin-left:6px}
 .tender{width:180px;background:#fff;border:0;font-size:22px;min-height:58px;border-radius:99px;text-align:center}
 
 dialog{border:0;border-radius:30px;padding:26px;width:min(500px,92vw);max-height:92dvh;overflow-y:auto;color:var(--ink);margin:auto}
